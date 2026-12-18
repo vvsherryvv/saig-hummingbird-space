@@ -1,0 +1,34 @@
+{
+  "console_errors": [],
+  "page_errors": [],
+  "captured": {
+    "order_26": [
+      "01_venue_a_plan_floorplan_effect.png",
+      "02_venue_a_bom_and_quote_full.png",
+      "03_venue_b_jiangtan_plan_effect.png",
+      "04_new_venue_generator_form.png",
+      "05_editable_pricebook_modal.png"
+    ],
+    "order_27": [
+      "01_quote_audit_clean_sheet.png",
+      "02_quote_audit_passed.png",
+      "03_five_errors_detected_banner.png",
+      "04_five_errors_full_table.png",
+      "05_autofix_restored_clean.png"
+    ],
+    "order_28": [
+      "01_progress_board_overview.png",
+      "02_visual_mismatch_detected.png",
+      "03_checkin_passed_updated.png",
+      "04_full_site_checklist.png",
+      "05_mobile_3step_worker_checkin.png"
+    ],
+    "order_29": [
+      "01_ten_print_pdfs_preflight_top.png",
+      "02_ten_print_pdfs_full_list.png",
+      "03_custom_artwork_upload_panel.png",
+      "04_batch_regenerated_status.png",
+      "05_venue_b_ten_print_pdfs.png"
+    ]
+  }
+}

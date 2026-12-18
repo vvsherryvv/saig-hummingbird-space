@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  font-family: Inter, "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+  --brand: #1d4ed8;
+  --brand-hover: #1e40af;
+  --brand-soft: #eff6ff;
+  --brand-line: #bfdbfe;
+  --ink: #20242b;
+  --ink-secondary: #475467;
+  --muted: #667085;
+  --canvas: #f5f6f8;
+  --surface: #ffffff;
+  --quiet: #f8fafc;
+  --line: #e5e7eb;
+  --line-strong: #d0d5dd;
+  --ok: #067647;
+  --ok-bg: #ecfdf3;
+  --warn: #b54708;
+  --warn-bg: #fffaeb;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Editorial quiet surface card */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.03);
+}
+
+/* Brand accent helpers driven by runtime CSS variables */
+.bg-brand {
+  background-color: var(--brand);
+}
+.bg-brand:hover:not(:disabled) {
+  background-color: var(--brand-hover);
+}
+.bg-brand-soft {
+  background-color: var(--brand-soft);
+}
+.text-brand {
+  color: var(--brand);
+}
+.border-brand {
+  border-color: var(--brand);
+}
+.border-brand-line {
+  border-color: var(--brand-line);
+}
+
+.nav-link-active {
+  color: var(--brand);
+  background-color: var(--brand-soft);
+  position: relative;
+}
+.nav-link-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--brand);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfd5df;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
