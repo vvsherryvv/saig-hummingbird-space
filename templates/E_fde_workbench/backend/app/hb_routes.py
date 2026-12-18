@@ -203,7 +203,7 @@ def create_hb_router(db_path: Path, media_root: Path, llm: Any = None) -> APIRou
             projects = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT id, name, client_name, venue_name, event_type, style, width_m, depth_m, tax_rate, effect_image_path, updated_at FROM hb_projects ORDER BY id ASC"
+                    "SELECT id, name, client_name, venue_name, event_type, style, width_m, depth_m, tax_rate, effect_image_path, updated_at FROM hb_projects ORDER BY CASE WHEN id='PRJ-SAIG-2026' THEN 0 ELSE 1 END, id ASC"
                 ).fetchall()
             ]
         if not projects:

@@ -26,6 +26,7 @@ export function SpacePlanPage({ data, onRefresh, onNotify }: Props) {
   const [saving, setSaving] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [showRawVenue, setShowRawVenue] = useState(false);
 
   // New venue brief state
   const [newName, setNewName] = useState("江岸科创峰会 · 主会场空间布置");
@@ -335,14 +336,25 @@ export function SpacePlanPage({ data, onRefresh, onNotify }: Props) {
                 已按合规红线清晰标注「效果示意 · 非实景拍摄」，设计师微调参数后可立即给客户提案
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
-              效果示意 · 非实景
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {project.venue_photo_path && (
+                <button
+                  type="button"
+                  onClick={() => setShowRawVenue((v) => !v)}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  {showRawVenue ? "看布置效果示意" : "对比原场地实拍"}
+                </button>
+              )}
+              <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                效果示意 · 非实景
+              </span>
+            </div>
           </div>
           <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900 flex-1 flex items-center">
             <img
-              src={`${hbApi.mediaUrl(project.effect_image_path)}?t=${encodeURIComponent(project.updated_at)}`}
-              alt="活动空间效果示意"
+              src={`${hbApi.mediaUrl(showRawVenue && project.venue_photo_path ? project.venue_photo_path : project.effect_image_path)}?t=${encodeURIComponent(project.updated_at)}`}
+              alt={showRawVenue ? "原场地实拍照片" : "活动空间效果示意"}
               className="w-full h-auto object-cover"
             />
           </div>

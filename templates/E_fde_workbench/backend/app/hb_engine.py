@@ -660,11 +660,75 @@ def render_effect_image(
     style = (project.get("style") or "科技蓝金").strip()
     is_outdoor = "江滩" in project.get("venue_name", "") or "户外" in project.get("brief", "") or "市集" in project.get("name", "")
 
+    f_xl = load_cjk_font(44)
+    f_lg = load_cjk_font(28)
+    f_md = load_cjk_font(22)
+    f_sm = load_cjk_font(18)
+    f_xs = load_cjk_font(15)
+
+    p1 = points[0] if points else {"point_code": "HB-P01", "name": "主舞台背景墙", "width_m": 10, "height_m": 4.5}
+    p2 = points[1] if len(points) > 1 else {"point_code": "HB-P02", "name": "签到打卡墙", "width_m": 6, "height_m": 3}
+    p3 = points[2] if len(points) > 2 else {"point_code": "HB-P03", "name": "导视主门头", "width_m": 5, "height_m": 3.5}
+    p9 = points[8] if len(points) > 8 else {"point_code": "HB-P09", "name": "防滑导视地贴", "width_m": 4, "height_m": 2}
+
     if base_photo_path and base_photo_path.is_file():
-        bg = Image.open(base_photo_path).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
-        # Subtle editorial darken so overlaid concept graphics read clearly
-        overlay = Image.new("RGBA", (W, H), (15, 23, 42, 72))
-        img = Image.alpha_composite(bg.convert("RGBA"), overlay)
+        # Preserve real venue photo (center-crop 16:9 without squashing) and composite architectural AR overlays
+        raw_bg = Image.open(base_photo_path).convert("RGB")
+        rw, rh = raw_bg.size
+        target_ratio = W / H
+        cur_ratio = rw / rh
+        if cur_ratio > target_ratio:
+            nw = int(rh * target_ratio)
+            left = (rw - nw) // 2
+            raw_bg = raw_bg.crop((left, 0, left + nw, rh))
+        else:
+            nh = int(rw / target_ratio)
+            top = max(0, int((rh - nh) * 0.42))
+            raw_bg = raw_bg.crop((0, top, rw, min(rh, top + nh)))
+        bg = raw_bg.resize((W, H), Image.Resampling.LANCZOS)
+        # Very light vignette so AR spatial lines pop while keeping the real hall 100% recognizable
+        img = Image.alpha_composite(bg.convert("RGBA"), Image.new("RGBA", (W, H), (10, 18, 34, 28)))
+        ar_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(ar_layer, "RGBA")
+
+        accent = (56, 189, 248, 255)
+        gold = (250, 204, 21, 255)
+        orange = (249, 115, 22, 255)
+
+        def callout_box(box: list[int], color: tuple[int, int, int, int], tag: str, sub: str, label_pos: str = "top") -> None:
+            x0, y0, x1, y1 = box
+            draw.rounded_rectangle(box, radius=10, fill=(color[0], color[1], color[2], 32), outline=color, width=3)
+            # Corner architectural ticks
+            tick = 18
+            for cx, cy, dx, dy in [(x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)]:
+                draw.line([(cx, cy), (cx + dx * tick, cy)], fill=(255, 255, 255, 240), width=4)
+                draw.line([(cx, cy), (cx, cy + dy * tick)], fill=(255, 255, 255, 240), width=4)
+            tw = max(230, min(430, max(len(tag), len(sub)) * 16 + 36))
+            lx = max(20, min(W - tw - 20, (x0 + x1 - tw) // 2))
+            ly = max(88, y0 - 58) if label_pos == "top" else min(H - 125, y1 + 10)
+            draw.rounded_rectangle([lx, ly, lx + tw, ly + 50], radius=10, fill=(10, 20, 42, 225), outline=color, width=2)
+            draw.text((lx + 14, ly + 17), tag, font=f_sm, fill=(255, 255, 255, 255), anchor="lm")
+            draw.text((lx + 14, ly + 37), sub, font=f_xs, fill=(224, 242, 254, 240), anchor="lm")
+
+        # Main LED Stage Zone (HB-P01) mapped precisely to real SAIG hall stage screen
+        callout_box([375, 195, 1085, 505], accent, f"{p1['point_code']} {p1['name']}", f"实测主背景 {p1['width_m']}m × {p1['height_m']}m · 桁架/LED主视觉", "top")
+        # Left Column / Sign-in Branding Wrap (HB-P02)
+        callout_box([252, 235, 368, 490], gold, f"{p2['point_code']} {p2['name']}", f"左侧包柱/签到区 · {p2['width_m']}×{p2['height_m']}m", "bottom")
+        # Right Column / Entrance Totem (HB-P03)
+        callout_box([1218, 255, 1345, 505], orange, f"{p3['point_code']} {p3['name']}", f"右侧导视/门头区 · {p3['width_m']}×{p3['height_m']}m", "bottom")
+
+        # Perspective Center Aisle Anti-Slip Floor Decal (HB-P09) blended naturally onto concrete floor
+        decal_poly = [(635, 625), (1040, 625), (1245, 790), (470, 790)]
+        draw.polygon(decal_poly, fill=(37, 99, 235, 138), outline=(125, 211, 252, 240), width=3)
+        for cy in (665, 710):
+            draw.line([(790, cy + 16), (840, cy), (890, cy + 16)], fill=(250, 204, 21, 235), width=4)
+        draw.text((845, 750), f"{p9['point_code']} 防滑导视地贴 · {p9['width_m']}×{p9['height_m']}m（主通道动线）", font=f_md, fill=(255, 255, 255, 255), anchor="mm")
+
+        # Top-left real-venue source pill
+        draw.rounded_rectangle([24, 24, 340, 76], radius=12, fill=(15, 23, 42, 218), outline=(56, 189, 248, 220), width=2)
+        draw.text((182, 50), "基于实拍场地叠合空间布置示意", font=f_sm, fill=(224, 242, 254, 255), anchor="mm")
+        img = Image.alpha_composite(img, ar_layer)
+        draw = ImageDraw.Draw(img, "RGBA")
     else:
         img = Image.new("RGBA", (W, H), (14, 24, 46, 255))
         draw_bg = ImageDraw.Draw(img)
@@ -676,25 +740,20 @@ def render_effect_image(
                 g = int(48 + t * 110)
                 b = int(95 + t * 65)
                 draw_bg.line([(0, y), (W, y)], fill=(r, g, b, 255))
-            # River shimmer band
             draw_bg.rectangle([0, 470, W, 535], fill=(42, 82, 128, 255))
-            # Promenade stone plaza
             for y in range(535, H):
                 t = (y - 535) / (H - 535)
                 c = int(198 - t * 48)
                 draw_bg.line([(0, y), (W, y)], fill=(c, c - 6, c - 14, 255))
         else:
-            # Modern exhibition hall ceiling + perspective walls + polished floor
             for y in range(540):
                 t = y / 540
                 r = int(12 + t * 22)
                 g = int(20 + t * 34)
                 b = int(42 + t * 58)
                 draw_bg.line([(0, y), (W, y)], fill=(r, g, b, 255))
-            # Perspective ceiling ribs
             for x in range(120, W, 160):
                 draw_bg.line([(x, 0), (W // 2 + int((x - W // 2) * 0.45), 185)], fill=(56, 84, 130, 120), width=2)
-            # Polished exhibition floor
             for y in range(540, H):
                 t = (y - 540) / (H - 540)
                 r = int(34 + t * 26)
@@ -702,58 +761,41 @@ def render_effect_image(
                 b = int(64 + t * 40)
                 draw_bg.line([(0, y), (W, y)], fill=(r, g, b, 255))
 
-    draw = ImageDraw.Draw(img, "RGBA")
-    accent = (245, 158, 11, 255) if is_outdoor else (56, 189, 248, 255)
-    accent2 = (234, 88, 12, 235) if is_outdoor else (37, 99, 235, 235)
-    gold = (250, 204, 21, 255)
+        draw = ImageDraw.Draw(img, "RGBA")
+        accent = (245, 158, 11, 255) if is_outdoor else (56, 189, 248, 255)
+        accent2 = (234, 88, 12, 235) if is_outdoor else (37, 99, 235, 235)
+        gold = (250, 204, 21, 255)
 
-    # Spotlight beams
-    for bx in (420, 800, 1180):
-        draw.polygon([(bx - 16, 0), (bx + 16, 0), (bx + 170, 560), (bx - 170, 560)], fill=(accent[0], accent[1], accent[2], 24))
+        for bx in (420, 800, 1180):
+            draw.polygon([(bx - 16, 0), (bx + 16, 0), (bx + 170, 560), (bx - 170, 560)], fill=(accent[0], accent[1], accent[2], 24))
 
-    # Main stage platform
-    draw.polygon([(260, 545), (1340, 545), (1440, 620), (160, 620)], fill=(20, 30, 52, 240), outline=accent)
-    draw.rectangle([160, 620, 1440, 646], fill=(10, 17, 34, 255))
-    draw.line([(160, 620), (1440, 620)], fill=accent, width=4)
+        draw.polygon([(260, 545), (1340, 545), (1440, 620), (160, 620)], fill=(20, 30, 52, 240), outline=accent)
+        draw.rectangle([160, 620, 1440, 646], fill=(10, 17, 34, 255))
+        draw.line([(160, 620), (1440, 620)], fill=accent, width=4)
 
-    # Main LED backdrop (P01)
-    p1 = points[0] if points else {"point_code": "HB-P01", "name": "主舞台背景墙", "width_m": 10, "height_m": 4.5}
-    draw.rounded_rectangle([320, 175, 1280, 540], radius=14, fill=(13, 33, 66, 248), outline=accent, width=4)
-    # Decorative geometric waves inside stage screen
-    draw.polygon([(324, 460), (760, 360), (1276, 440), (1276, 536), (324, 536)], fill=(accent2[0], accent2[1], accent2[2], 70))
-    draw.polygon([(324, 500), (920, 415), (1276, 495), (1276, 536), (324, 536)], fill=(accent[0], accent[1], accent[2], 55))
+        draw.rounded_rectangle([320, 175, 1280, 540], radius=14, fill=(13, 33, 66, 248), outline=accent, width=4)
+        draw.polygon([(324, 460), (760, 360), (1276, 440), (1276, 536), (324, 536)], fill=(accent2[0], accent2[1], accent2[2], 70))
+        draw.polygon([(324, 500), (920, 415), (1276, 495), (1276, 536), (324, 536)], fill=(accent[0], accent[1], accent[2], 55))
 
-    f_xl = load_cjk_font(44)
-    f_lg = load_cjk_font(28)
-    f_md = load_cjk_font(22)
-    f_sm = load_cjk_font(18)
-    f_xs = load_cjk_font(15)
+        title_line = project.get("name", "活动主会场布置方案")[:24]
+        draw.text((800, 265), title_line, font=f_xl, fill=(255, 255, 255, 255), anchor="mm")
+        sub_line = f"{project.get('venue_name', '')}  ·  {style}  ·  {project.get('width_m', 24)}m × {project.get('depth_m', 16)}m"
+        draw.text((800, 330), sub_line, font=f_md, fill=(224, 242, 254, 240), anchor="mm")
+        draw.rounded_rectangle([620, 378, 980, 424], radius=22, fill=(accent[0], accent[1], accent[2], 230))
+        draw.text((800, 401), f"主背景 {p1['point_code']} · {p1['width_m']}m × {p1['height_m']}m", font=f_sm, fill=(15, 23, 42, 255), anchor="mm")
 
-    title_line = project.get("name", "活动主会场布置方案")[:24]
-    draw.text((800, 265), title_line, font=f_xl, fill=(255, 255, 255, 255), anchor="mm")
-    sub_line = f"{project.get('venue_name', '')}  ·  {style}  ·  {project.get('width_m', 24)}m × {project.get('depth_m', 16)}m"
-    draw.text((800, 330), sub_line, font=f_md, fill=(224, 242, 254, 240), anchor="mm")
-    draw.rounded_rectangle([620, 378, 980, 424], radius=22, fill=(accent[0], accent[1], accent[2], 230))
-    draw.text((800, 401), f"主背景 {p1['point_code']} · {p1['width_m']}m × {p1['height_m']}m", font=f_sm, fill=(15, 23, 42, 255), anchor="mm")
+        draw.polygon([(55, 255), (270, 295), (270, 560), (55, 635)], fill=(22, 46, 84, 240), outline=gold, width=3)
+        draw.text((162, 400), f"{p2['point_code']}\n签到打卡墙\n{p2['width_m']}×{p2['height_m']}m", font=f_sm, fill=(255, 255, 255, 255), anchor="mm", align="center")
 
-    # Left sign-in wall (P02) in perspective
-    p2 = points[1] if len(points) > 1 else {"point_code": "HB-P02", "name": "签到打卡墙", "width_m": 6, "height_m": 3}
-    draw.polygon([(55, 255), (270, 295), (270, 560), (55, 635)], fill=(22, 46, 84, 240), outline=gold, width=3)
-    draw.text((162, 400), f"{p2['point_code']}\n签到打卡墙\n{p2['width_m']}×{p2['height_m']}m", font=f_sm, fill=(255, 255, 255, 255), anchor="mm", align="center")
+        draw.polygon([(1330, 295), (1545, 255), (1545, 635), (1330, 560)], fill=(22, 46, 84, 240), outline=accent, width=3)
+        draw.text((1438, 400), f"{p3['point_code']}\n主题导视区\n{p3['width_m']}×{p3['height_m']}m", font=f_sm, fill=(255, 255, 255, 255), anchor="mm", align="center")
 
-    # Right arch / directional totem (P03)
-    p3 = points[2] if len(points) > 2 else {"point_code": "HB-P03", "name": "导视主门头", "width_m": 5, "height_m": 3.5}
-    draw.polygon([(1330, 295), (1545, 255), (1545, 635), (1330, 560)], fill=(22, 46, 84, 240), outline=accent, width=3)
-    draw.text((1438, 400), f"{p3['point_code']}\n主题导视区\n{p3['width_m']}×{p3['height_m']}m", font=f_sm, fill=(255, 255, 255, 255), anchor="mm", align="center")
+        draw.polygon([(560, 685), (1040, 685), (1140, 795), (460, 795)], fill=(accent2[0], accent2[1], accent2[2], 145), outline=(255, 255, 255, 210), width=2)
+        draw.text((800, 740), "防滑导视地贴 · 主通道动线区", font=f_md, fill=(255, 255, 255, 245), anchor="mm")
 
-    # Floor directional decal (P09)
-    draw.polygon([(560, 685), (1040, 685), (1140, 795), (460, 795)], fill=(accent2[0], accent2[1], accent2[2], 145), outline=(255, 255, 255, 210), width=2)
-    draw.text((800, 740), "防滑导视地贴 · 主通道动线区", font=f_md, fill=(255, 255, 255, 245), anchor="mm")
-
-    # Subtle human scale silhouettes for spatial proportion
-    for sx, sy in [(210, 675), (255, 685), (1330, 680), (1380, 672), (430, 648)]:
-        draw.ellipse([sx - 10, sy - 66, sx + 10, sy - 46], fill=(15, 23, 42, 200))
-        draw.rounded_rectangle([sx - 14, sy - 44, sx + 14, sy + 8], radius=8, fill=(15, 23, 42, 195))
+        for sx, sy in [(210, 675), (255, 685), (1330, 680), (1380, 672), (430, 648)]:
+            draw.ellipse([sx - 10, sy - 66, sx + 10, sy - 46], fill=(15, 23, 42, 200))
+            draw.rounded_rectangle([sx - 14, sy - 44, sx + 14, sy + 8], radius=8, fill=(15, 23, 42, 195))
 
     # Bottom info strip with point specs
     draw.rectangle([0, H - 64, W, H], fill=(10, 17, 34, 235))

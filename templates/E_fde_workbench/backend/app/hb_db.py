@@ -243,15 +243,25 @@ def init_hb_db(db_path: Path, media_root: Path) -> None:
                         }
                     )
 
-                # Render concept effect image with mandatory '效果示意' badge
+                # Render concept effect image (using bundled real SAIG venue photo for Venue A!)
+                bundled_real = Path(__file__).resolve().parent / "assets" / "saig_venue_real.jpg"
+                venue_rel = ""
+                base_photo: Path | None = None
+                if pid == "PRJ-SAIG-2026" and bundled_real.is_file():
+                    venue_rel = f"uploads/{pid}_venue_real.jpg"
+                    dest = media_root / venue_rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(bundled_real.read_bytes())
+                    base_photo = dest
+
                 effect_rel = f"effects/{pid}_effect.png"
-                render_effect_image(proj, pts_dicts, media_root / effect_rel)
+                render_effect_image(proj, pts_dicts, media_root / effect_rel, base_photo_path=base_photo)
 
                 conn.execute(
                     """
                     INSERT INTO hb_projects
-                    (id, name, client_name, venue_name, event_type, brief, style, width_m, depth_m, ceiling_m, budget, tax_rate, status, effect_image_path, plan_summary, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?)
+                    (id, name, client_name, venue_name, event_type, brief, style, width_m, depth_m, ceiling_m, budget, tax_rate, status, venue_photo_path, effect_image_path, plan_summary, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?)
                     """,
                     (
                         pid,
@@ -266,6 +276,7 @@ def init_hb_db(db_path: Path, media_root: Path) -> None:
                         proj["ceiling_m"],
                         proj["budget"],
                         proj["tax_rate"],
+                        venue_rel,
                         effect_rel,
                         proj["plan_summary"],
                         now,
